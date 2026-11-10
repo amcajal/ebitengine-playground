@@ -1,13 +1,10 @@
 {
 	"folders": [
 		{
-			"path": "."
-		},
-		{
-			"path": "../scroll_test"
-		},
-		{
 			"path": "../../../../../../GitHub/8_bit_hubble_golang"
+		},
+		{
+			"path": ".."
 		}
 	],
 	"settings": {}
