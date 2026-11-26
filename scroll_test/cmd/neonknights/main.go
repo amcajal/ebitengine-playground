@@ -15,7 +15,7 @@ import (
 	"scroll_playground/assets"
 	"scroll_playground/compose"
 
-	"github.com/amcajal/8_bit_hubble_golang/galaxy"
+	"github.com/amcajal/8_bit_hubble_golang/v2/galaxy"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -104,12 +104,19 @@ func decodePNG(data []byte) (image.Image, error) {
 }
 
 func generateGalaxyStrip(seed int64, w, h int) (image.Image, error) {
-	return galaxy.GenerateImage(galaxy.Config{
-		Seed:           seed,
-		Width:          w,
-		Height:         h,
-		OutputFileName: "neonknights_strip.png",
-	})
+	cfg := galaxy.RenderConfig{
+		Seed:   seed,
+		Width:  w,
+		Height: h,
+	}
+	if err := galaxy.ApplyConfig(cfg); err != nil {
+		return nil, err
+	}
+	data := galaxy.RenderFrames(cfg)
+	if len(data.Frames) == 0 {
+		return nil, fmt.Errorf("RenderFrames returned no frames")
+	}
+	return data.Frames[0], nil
 }
 
 func (g *Game) startNextGeneration() {

@@ -3,7 +3,8 @@ module scroll_playground
 go 1.26.5
 
 require (
-	github.com/amcajal/8_bit_hubble_golang v1.1.0
+	github.com/amcajal/8_bit_hubble_golang v2.0.0+incompatible
+	github.com/amcajal/8_bit_hubble_golang/v2 v2.0.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.5
 )
 

@@ -2,8 +2,10 @@ github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/HugoSmits86/nativewebp v1.3.0 h1:n1egtEzSV4KwFtealr7dzdYq1wI/uj/bOQ/QcTcIyVE=
 github.com/HugoSmits86/nativewebp v1.3.0/go.mod h1:YNQuWenlVmSUUASVNhTDwf4d7FwYQGbGhklC8p72Vr8=
-github.com/amcajal/8_bit_hubble_golang v1.1.0 h1:2WSbXFimQYNBYl5VasuaOP7JndFvT1xYgn0uXY+SO98=
-github.com/amcajal/8_bit_hubble_golang v1.1.0/go.mod h1:h5cnHWhhWnvlaohwxl2X/bC5YTx5I2odT0vHh8IQaLI=
+github.com/amcajal/8_bit_hubble_golang v2.0.0+incompatible h1:rfWsOjGRJRUdvOrZlo9lfgvs6aZCR+w3PsqICjGJ/AY=
+github.com/amcajal/8_bit_hubble_golang v2.0.0+incompatible/go.mod h1:h5cnHWhhWnvlaohwxl2X/bC5YTx5I2odT0vHh8IQaLI=
+github.com/amcajal/8_bit_hubble_golang/v2 v2.0.1 h1:0K2QnSXS9U0mmwqntzAUEeaSl48No3fVl+1A9pKHrqY=
+github.com/amcajal/8_bit_hubble_golang/v2 v2.0.1/go.mod h1:olcugMoKw0930DHFRBwUVos6fsKNwUVqIh02a4SL3VI=
 github.com/amcajal/bild_modfor8bhg v0.1.4 h1:Mg75+/IRBZKBm0ZQb3NjXS4r/B3wMzwtsFGp1ofjCMM=
 github.com/amcajal/bild_modfor8bhg v0.1.4/go.mod h1:KG1dDltc65TQxB4BZMCF3vBxOa/g3ZopI6pCw92am3k=
 github.com/anthonynsimon/bild v0.17.1 h1:CVcoR+jxUx++UBXpVJHTjt7RmfEbsnhtlqPR5utSfiU=
