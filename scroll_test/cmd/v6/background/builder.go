@@ -107,6 +107,7 @@ func generateLayers(seed int64, w, h int) ([][]*ebiten.Image, image.Image, error
 		Height:       h,
 		Animated:     false, // single frame — no blinking stars in v6
 		RetainLayers: true,  // we need the individual layers for the tape system
+		Seamless:     true,  // sprites won't be cut at the right edge, nebula seam is blended
 	}
 	if err := galaxy.ApplyConfig(cfg); err != nil {
 		return nil, nil, err
