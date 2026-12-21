@@ -33,8 +33,8 @@ import (
 
 const (
 	// ScreenWidth / ScreenHeight are the logical render dimensions.
-	ScreenWidth  = 640
-	ScreenHeight = 360
+	ScreenWidth  = 1000
+	ScreenHeight = 720
 
 	// StripWidth is the width of each generated galaxy image in pixels.
 	// Wider than the screen so there is always content to scroll through.

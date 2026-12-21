@@ -9,7 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 )
 
-const windowScale = 2
+const windowScale = 1 // 640×720 logical — fits a 1080p monitor without clipping
 
 // Game is the top-level Ebitengine game object.
 // It owns the Background and will own entities in future versions.
