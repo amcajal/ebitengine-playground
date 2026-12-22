@@ -104,3 +104,94 @@ Input:  pieceA, pieceB  (each with position X,Y and a pre-cached []byte pixel bu
 | Accuracy | Pixel-perfect |
 | Performance | Fast: AABB pre-filter + pre-cached bytes, check runs only on demand (button press), not every frame |
 | Output | Integer pixel count — usable for binary yes/no or quantitative overlap logic |
+
+---
+
+## Future extension: free rotation angles and the Sutherland-Hodgman algorithm
+
+### The problem with AABB under free rotation
+
+The current collision logic relies on pieces rotating only at multiples of 90°. At those angles, the axis-aligned bounding box (AABB) of the piece is tight — it equals the actual shape's bounding box. This breaks under free rotation:
+
+- A rectangle rotated 45° has an AABB that is significantly larger than the rectangle itself.
+- Two pieces whose AABBs overlap may not actually intersect at all.
+- Two pieces whose AABBs do not overlap may in fact be closer than the AABB suggests.
+
+Using the AABB directly for the scan region under free rotation would produce wrong pixel counts (and wrong collision decisions).
+
+### The solution: Sutherland-Hodgman (S-H) polygon clipping
+
+The **Sutherland-Hodgman algorithm** clips one convex polygon against another convex polygon and returns the intersection as a new polygon. A rotated rectangle is a convex polygon (4 vertices), so S-H applies directly.
+
+**Inputs to S-H:**
+- The 4 corner vertices of piece A's rotated rectangle in screen coordinates.
+- The 4 corner vertices of piece B's rotated rectangle in screen coordinates.
+
+**Output:** A convex polygon (up to 8 vertices) representing the exact intersection area of the two rectangles. If the polygons do not intersect, S-H returns an empty polygon — this is the early exit (equivalent to the current AABB no-overlap check).
+
+#### Computing the 4 corner vertices from a TangramPiece
+
+Given a piece with top-left `(X, Y)`, original dimensions `(W, H)`, and rotation angle `θ` (in radians, around the piece centre), the 4 corners in screen space are computed by rotating each corner offset around the centre:
+
+```
+centre = (X + W/2, Y + H/2)
+
+corners in local space (before rotation):
+  (-W/2, -H/2),  (+W/2, -H/2),  (+W/2, +H/2),  (-W/2, +H/2)
+
+each corner in screen space:
+  screenX = centre.X + localX * cos(θ) - localY * sin(θ)
+  screenY = centre.Y + localX * sin(θ) + localY * cos(θ)
+```
+
+### Bridging back to the pixel scan: AABB of the S-H polygon
+
+The S-H output is a polygon, not a rectangle. To keep the pixel scan loop unchanged, compute the **axis-aligned bounding box of the S-H polygon** — simply the min/max of all its vertices' X and Y coordinates. This gives a rectangle that contains the intersection polygon.
+
+The pixel scan then runs over this rectangle exactly as today, with **one additional guard**: before checking alpha values, verify that the current pixel `(x, y)` is actually inside the S-H intersection polygon (point-in-polygon test). Since S-H always produces a convex polygon, the point-in-polygon test is a simple sequence of cross products — cheap.
+
+### What changes in the code
+
+The current code already has an explicit seam for this transition (`computeOverlapRegion` and `OverlapRect` are marked `--- FUTURE SWAP POINT ---`). The required changes are:
+
+| What changes | How |
+|---|---|
+| `TangramPiece.Width/Height` | Stop tracking AABB; instead compute 4 corner vertices on the fly from `X, Y, originalW, originalH, Rotation` |
+| `isInsideBoard` | Replace AABB check with "all 4 corners are inside the board" vertex check |
+| `computeOverlapRegion` | Replace AABB math with Sutherland-Hodgman; return the intersection polygon instead of `OverlapRect` |
+| `OverlapRect` | Replace with a polygon type (e.g. `[]Vec2`); derive the scan rectangle as `min/max` of its vertices |
+| Pixel scan loop (inner body) | Add one line: `if !pointInPolygon(x, y, polygon) { continue }` before the alpha check |
+| `drawPiece` | **No change** — already uses `GeoM.Rotate` with the raw angle |
+| `buildRotatedImageOnDemand` | Update canvas size to use the actual rotated bounding box instead of `effectiveDims` |
+
+### Updated algorithm pseudocode (free rotation)
+
+```
+Input:  pieceA, pieceB  (each with X, Y, originalW, originalH, Rotation in radians)
+
+1. Compute the 4 screen-space corner vertices of each piece.
+
+2. Run Sutherland-Hodgman on the two vertex lists.
+   If result polygon is empty → return 0 (no intersection).
+
+3. Compute the AABB of the result polygon:
+     scanMinX = min(vertex.X for all vertices)
+     scanMinY = min(vertex.Y for all vertices)
+     scanMaxX = max(vertex.X for all vertices)
+     scanMaxY = max(vertex.Y for all vertices)
+
+4. Build rotated images on demand (as today) and read their pixel bytes.
+
+5. collisionCount = 0
+   For y in [scanMinY .. scanMaxY):
+     For x in [scanMinX .. scanMaxX):
+       if NOT pointInConvexPolygon(x, y, resultPolygon): continue  ← new line
+       localAx = x - pieceA.X,  localAy = y - pieceA.Y
+       localBx = x - pieceB.X,  localBy = y - pieceB.Y
+       alphaA = pixelBytesA[(localAy * imageWidthA + localAx) * 4 + 3]
+       alphaB = pixelBytesB[(localBy * imageWidthB + localBx) * 4 + 3]
+       if alphaA > 0 AND alphaB > 0:
+           collisionCount++
+
+6. Return collisionCount
+```
