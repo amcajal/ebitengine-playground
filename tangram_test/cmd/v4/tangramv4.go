@@ -106,17 +106,36 @@ func rotatePiece(p *TangramPiece) {
 	}
 }
 
+// OverlapRect is the axis-aligned rectangle that bounds the intersection of two pieces.
+// --- FUTURE SWAP POINT ---
+// When free rotation is added, replace this type with a polygon ([]Vec2 or similar)
+// and replace computeOverlapRegion with Sutherland-Hodgman. The pixel-scan loop in
+// countCollisionPixels will also need a point-in-polygon guard, but nothing else changes.
+type OverlapRect struct {
+	MinX, MinY, MaxX, MaxY float64
+}
+
+// computeOverlapRegion returns the AABB intersection of the two pieces' bounding boxes.
+// --- FUTURE SWAP POINT ---
+// Replace this function with Sutherland-Hodgman when free rotation is introduced.
+func computeOverlapRegion(a, b *TangramPiece) (OverlapRect, bool) {
+	r := OverlapRect{
+		MinX: math.Max(a.X, b.X),
+		MinY: math.Max(a.Y, b.Y),
+		MaxX: math.Min(a.X+a.Width, b.X+b.Width),
+		MaxY: math.Min(a.Y+a.Height, b.Y+b.Height),
+	}
+	return r, r.MaxX > r.MinX && r.MaxY > r.MinY
+}
+
 // countCollisionPixels returns the number of pixels where both pieces have
 // an opaque pixel (alpha > 0) at the same screen coordinate.
-// Rotated images are built on demand here and not stored after the check.
+// Rotated images are built on demand and not stored after the check.
 // See tangram_collision_context.md for the full rationale.
 func countCollisionPixels(a, b *TangramPiece) int {
-	// Step 1: AABB pre-check — cheap early exit if bounding boxes don't intersect.
-	overlapX := math.Max(a.X, b.X)
-	overlapY := math.Max(a.Y, b.Y)
-	overlapRight := math.Min(a.X+a.Width, b.X+b.Width)
-	overlapBottom := math.Min(a.Y+a.Height, b.Y+b.Height)
-	if overlapRight <= overlapX || overlapBottom <= overlapY {
+	// Step 1: Compute the overlap region (currently AABB; Sutherland-Hodgman when free rotation lands).
+	overlap, ok := computeOverlapRegion(a, b)
+	if !ok {
 		return 0
 	}
 
@@ -131,10 +150,10 @@ func countCollisionPixels(a, b *TangramPiece) int {
 	pixB := make([]byte, wB*imgB.Bounds().Dy()*4)
 	imgB.ReadPixels(pixB)
 
-	// Step 3: Scan only the overlap rectangle, checking alpha on both images.
+	// Step 3: Scan only the overlap region, checking alpha on both images.
 	count := 0
-	for y := int(overlapY); y < int(overlapBottom); y++ {
-		for x := int(overlapX); x < int(overlapRight); x++ {
+	for y := int(overlap.MinY); y < int(overlap.MaxY); y++ {
+		for x := int(overlap.MinX); x < int(overlap.MaxX); x++ {
 			localAx := x - int(a.X)
 			localAy := y - int(a.Y)
 			localBx := x - int(b.X)
