@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	boardSize   = 300
+	boardSize   = 150
 	pieceWidth  = 100
 	pieceHeight = 50
 )
@@ -69,9 +69,9 @@ func drawPiece(screen *ebiten.Image, p *TangramPiece) {
 	centerY := p.Y + p.Height/2
 
 	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(-imgW/2, -imgH/2)                          // 1. move image centre to origin
-	op.GeoM.Rotate(float64(p.Rotation) * math.Pi / 180)          // 2. rotate clockwise
-	op.GeoM.Translate(centerX, centerY)                           // 3. place on screen
+	op.GeoM.Translate(-imgW/2, -imgH/2)                 // 1. move image centre to origin
+	op.GeoM.Rotate(float64(p.Rotation) * math.Pi / 180) // 2. rotate clockwise
+	op.GeoM.Translate(centerX, centerY)                 // 3. place on screen
 	screen.DrawImage(p.Image, op)
 }
 
