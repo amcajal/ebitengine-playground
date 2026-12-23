@@ -47,30 +47,54 @@ Since the shapes are defined by their PNG pixel data (opaque = inside the shape,
 
 The key insight of the mask: a transparent pixel on either image cancels the check for that coordinate. Only pixels where **both shapes are present** are counted.
 
+### Mental model: board space vs image space
+
+The overlap rectangle and the pixel buffers use **different coordinate systems**. Keeping these three steps in mind is usually enough to reason about the loop:
+
+1. **Overlap rect → “walk this region on the board.”**  
+   The intersection of the two pieces’ bounding boxes is a rectangle in **board** coordinates `(x, y)`. The nested loops only decide *which board pixels to test*—they are not direct indexes into either image.
+
+2. **`(x - piece.X, y - piece.Y)` → “which pixel inside this piece’s rotated image corresponds to that board point?”**  
+   For each board pixel `(x, y)`, subtract each piece’s top-left `(X, Y)` to get **local** coordinates inside that piece’s axis-aligned placement box. Those locals index the **full** rotated bitmap for that piece (same layout as `buildRotatedImageOnDemand` / drawing). Piece A and piece B use the *same* `(x, y)` but different subtractions, so you get two lookups—`localA` and `localB`—for one board location.
+
+3. **Alpha at `idxA` and `idxB` → both opaque ⇒ collision at `(x, y)` on the board.**  
+   Row-major RGBA: `idx = (localY * imageWidth + localX) * 4 + 3` for the alpha byte. If both alphas are `> 0`, the visible shapes overlap at that **board** pixel (increment count; optional highlight overlay in v4/v5).
+
+The rotated CPU buffers are whole-piece images, not a crop the size of the overlap rect. The overlap rect only limits **where you walk on the board**.
+
 ---
 
-## Why pixels must be pre-cached (GPU→CPU readback)
+## Getting pixel data on the CPU (GPU→CPU readback)
 
-In Ebitengine, `*ebiten.Image` stores its pixel data on the **GPU** (graphics card memory). Asking for the colour of a single pixel — e.g. via `img.At(x, y)` — requires the GPU to send that data back to the CPU. Doing this inside a loop, once per pixel, makes that round-trip hundreds or thousands of times and is very slow.
+In Ebitengine, `*ebiten.Image` lives primarily on the **GPU**. Calling `img.At(x, y)` (or equivalent per-pixel readback) inside the collision loop would trigger a GPU→CPU round trip **once per pixel** and is far too slow.
 
-### The fix: pre-cache pixel bytes at startup
+### The rule: bulk `ReadPixels`, then index in Go
 
-Call `img.ReadPixels(buf []byte)` **once per image** when the game initialises. This reads the entire image's RGBA byte data into a plain Go `[]byte` slice in CPU memory. After that, looking up any pixel is just array indexing:
+Call `img.ReadPixels(buf []byte)` **once per bitmap you need to sample**, then use slice indexing for every pixel in the scan:
 
 ```go
 // RGBA layout: each pixel is 4 bytes (R, G, B, A) stored row by row.
-idx := (y*imageWidth + x) * 4
-alpha := pixelCache[idx+3]
+idx := (localY*imageWidth + localX) * 4
+alpha := pixelBytes[idx+3]
 ```
 
-Since the rotated images are pre-built at startup anyway (see v2 implementation), their pixel caches can be built at the same time. No GPU involvement at collision-check time.
+Use **local** `(localX, localY)` from the mental model above, not raw board `(x, y)` (unless they happen to coincide with a piece at the origin).
+
+### How the demos do it (versions)
+
+| Version | Rotated bitmaps | When `ReadPixels` runs |
+|--------|------------------|-------------------------|
+| **v2 / v3** | Four rotation variants pre-built per piece | Once at init (after the game loop can run—see v3 comments); collision only touches cached `[]byte` |
+| **v4 / v5** (current) | `buildRotatedImageOnDemand` per piece at **check** time | Once per piece **per collision check** (e.g. key **C**), not every frame |
+
+Current code does **not** require four rotated images at startup. On demand, it renders the piece at its current rotation into a small off-screen image, reads the whole buffer once, then runs the board-space loop. An optional optimization is to cache those bytes when rotation/art does not change; v2/v3 chose to pre-build all 90° variants instead.
 
 ---
 
 ## Summary of the collision algorithm
 
 ```
-Input:  pieceA, pieceB  (each with position X,Y and a pre-cached []byte pixel buffer)
+Input:  pieceA, pieceB  (each with position X,Y, rotation, and CPU RGBA bytes for the rotated bitmap—cached or read on demand)
 
 1. Compute overlap rectangle:
      overlapX      = max(pieceA.X, pieceB.X)
@@ -85,8 +109,8 @@ Input:  pieceA, pieceB  (each with position X,Y and a pre-cached []byte pixel bu
      For x in [overlapX .. overlapRight):
        localAx = x - pieceA.X,  localAy = y - pieceA.Y
        localBx = x - pieceB.X,  localBy = y - pieceB.Y
-       alphaA = pixelCacheA[(localAy * pieceA.ImageWidth + localAx) * 4 + 3]
-       alphaB = pixelCacheB[(localBy * pieceB.ImageWidth + localBx) * 4 + 3]
+       alphaA = pixelBytesA[(localAy * widthA + localAx) * 4 + 3]
+       alphaB = pixelBytesB[(localBy * widthB + localBx) * 4 + 3]
        if alphaA > 0 AND alphaB > 0:
            collisionCount++
 
@@ -102,7 +126,7 @@ Input:  pieceA, pieceB  (each with position X,Y and a pre-cached []byte pixel bu
 | Shape-agnostic | ✅ Works for any PNG-defined shape |
 | Adding new shapes | Just add a new PNG asset — no math changes |
 | Accuracy | Pixel-perfect |
-| Performance | Fast: AABB pre-filter + pre-cached bytes, check runs only on demand (button press), not every frame |
+| Performance | Fast enough for this demo: AABB pre-filter + bulk `ReadPixels` (not per-pixel GPU readback); check on demand (e.g. button press), not every frame |
 | Output | Integer pixel count — usable for binary yes/no or quantitative overlap logic |
 
 ---
